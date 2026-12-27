@@ -21,7 +21,7 @@ parts['select-count'] = signal => {
 
 parts['bounce-click'] = signal => document.addEventListener('click', e => {
   if (WF.calm()) return;
-  const b = e.composedPath().find(n => n.matches?.('button,[role=button],input[type=button],input[type=submit],input[type=reset],summary,input[type=checkbox],input[type=radio]'));
+  const b = e.composedPath().find(n => n.matches?.('button,[role=button],[role=menuitem],[role=tab],[role=listbox],input[type=button],input[type=submit],input[type=reset],summary,input[type=checkbox],input[type=radio]'));
   if (b && b.offsetWidth < 520 && b.offsetHeight < 160) b.animate(SPRING, {duration: 520, easing: 'ease-out'})}, {signal, capture: true, passive: true});
 
 parts['click-drop'] = signal => addEventListener('pointerdown', e => {
@@ -66,16 +66,23 @@ parts['type-bubble'] = signal => {
   if (document.activeElement) enter({target: document.activeElement});
   signal.addEventListener('abort', () => {cancelAnimationFrame(tick); clearTimeout(t); b.remove()})};
 
-const far = () => {const s = document.scrollingElement || document.documentElement; return s ? [s.scrollTop, s.scrollHeight - s.clientHeight] : [0, 0]};
+/* the thing that scrolls: usually the page, but apps such as Google Docs scroll a pane inside it */
+let pane = null;
+const scroller = () => {
+  const s = document.scrollingElement || document.documentElement; if (!s || s.scrollHeight - s.clientHeight > 200) return s;
+  if (WF.docs && !pane?.isConnected) pane = document.querySelector('.kix-appview-editor');
+  return pane?.isConnected ? pane : s};
+const seen = e => {const t = e.target; if (t.nodeType == 1 && t.clientWidth * t.clientHeight > innerWidth * innerHeight * .5) pane = t};
+const far = () => {const s = scroller(); return s ? [s.scrollTop, s.scrollHeight - s.clientHeight] : [0, 0]};
 parts['read-bar'] = signal => {
   const f = el('div', {css: `height:100%;width:100%;transform-origin:0 50%;border-radius:0 4px 4px 0;background:linear-gradient(rgba(255,255,255,.7),rgba(255,255,255,0) 55%,rgba(255,255,255,.3)),${WF.accent}`}), b = el('div', {css: 'position:fixed;left:0;top:0;width:100vw;height:6px'}, [f]);
   const go = () => {WF.add(b); const [y, m] = far(); b.style.display = m > 200 ? 'block' : 'none'; f.style.transform = `scaleX(${m ? Math.min(1, y / m) : 0})`};
-  ready(signal, go); addEventListener('scroll', go, {signal, passive: true}); addEventListener('resize', go, {signal}); wipe(signal, b)};
+  ready(signal, go); addEventListener('scroll', e => {seen(e); go()}, {signal, passive: true, capture: true}); addEventListener('resize', go, {signal}); wipe(signal, b)};
 parts['to-top'] = signal => {
   const b = el('button', {class: 'bub', 'aria-label': 'Back to top', css: 'right:22px;bottom:22px;width:50px;height:50px;border:0;border-radius:50%;display:none;place-items:center;cursor:pointer;pointer-events:auto'}, [sv('svg', {width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'}, [sv('path', {d: 'M12 20V5M5 12l7-7 7 7'})])]);
   const go = () => {const show = far()[0] > innerHeight * 1.2; if (show == (b.style.display == 'grid')) return; WF.add(b); b.style.display = show ? 'grid' : 'none'; if (show && !WF.calm()) b.animate([{scale: '.4', opacity: 0}, {scale: '1.12', opacity: 1, offset: .5}, {scale: '1'}], 380)};
-  b.onclick = () => {if (!WF.calm()) b.animate(SPRING, 480); scrollTo({top: 0, behavior: WF.calm() ? 'auto' : 'smooth'})};
-  ready(signal, go); addEventListener('scroll', go, {signal, passive: true}); wipe(signal, b)};
+  b.onclick = () => {if (!WF.calm()) b.animate(SPRING, 480); scroller().scrollTo({top: 0, behavior: WF.calm() ? 'auto' : 'smooth'})};
+  ready(signal, go); addEventListener('scroll', e => {seen(e); go()}, {signal, passive: true, capture: true}); wipe(signal, b)};
 
 /* bars stuck to the top: wide, short, and fixed or sticky */
 const barWatch = (signal, take, give) => {

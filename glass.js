@@ -80,11 +80,30 @@ function lines(g) {
     const e = document.elementFromPoint(x, y);
     if (!e || c.u.contains(e) || e.contains(c.u)) return true;
     const s = stuck(e); return !s || s.contains(c.u)})}
+/* Google Docs: docs.js reports the lines that Docs would have painted blue */
+const tiles = new Map();
+WF.docs = self == top && location.hostname == 'docs.google.com' && /^\/document\//.test(location.pathname);
+function docLines() {
+  const pane = document.querySelector('.kix-appview-editor'), o = host.getBoundingClientRect(), v = pane?.getBoundingClientRect(), out = [], L = [];
+  if (!v) return L;
+  for (const [c, rows] of tiles) {
+    if (!c.isConnected) {tiles.delete(c); continue}
+    const p = c.getBoundingClientRect(), k = p.width / c.width; if (!p.width) continue;
+    for (const [x, y, w, h] of rows) {
+      const l = Math.max(v.left, p.left + x * k), r = Math.min(v.right, p.left + (x + w) * k), t = p.top + y * k, b = t + h * k;
+      if (r - l < 1 || b < v.top + 5 || t > v.bottom - 5) continue;
+      out.push({l: l - o.left, r: r - o.left, t: Math.max(t, v.top) - o.top, b: Math.min(b, v.bottom) - o.top, k: t - v.top + pane.scrollTop, u: pane, near: true})}}
+  out.sort((a, b) => a.t - b.t || a.l - b.l);
+  for (const c of out) {
+    const a = L.slice(-8).find(d => Math.min(d.b, c.b) - Math.max(d.t, c.t) > .5 * Math.min(d.b - d.t, c.b - c.t) && c.l - d.r < 6 && d.l - c.r < 6);
+    if (a) {a.l = Math.min(a.l, c.l); a.r = Math.max(a.r, c.r); a.t = Math.min(a.t, c.t); a.b = Math.max(a.b, c.b)} else L.push(c)}
+  /* empty lines in the middle of a selection would only be stray dots */
+  return L.filter((c, i) => !i || i == L.length - 1 || c.r - c.l > 13)}
 function drops(L) {
   const G = [];
   for (const c of L) {
     let g = null;
-    for (let i = G.length - 1; i >= 0 && i > G.length - 6; i--) {const a = G[i][G[i].length - 1]; if (a.u == c.u && c.t >= a.t && c.t - a.b < 1.1 * (c.b - c.t) && Math.min(a.r, c.r) - Math.max(a.l, c.l) > 26) {g = G[i]; break}}
+    for (let i = G.length - 1; i >= 0 && i > G.length - 6; i--) {const a = G[i][G[i].length - 1]; if (a.u == c.u && c.t >= a.t && c.t - a.b < (c.near ? 4 : 1.1 * (c.b - c.t)) && Math.min(a.r, c.r) - Math.max(a.l, c.l) > 26) {g = G[i]; break}}
     g ? g.push(c) : G.push([c])}
   const gap = (g, up) => {const e = up ? g[0] : g[g.length - 1], h = e.b - e.t; let m = Math.min(7, h * .25);
     for (const f of G) if (f != g) for (const c of f) if (Math.min(c.r, e.r) > Math.max(c.l, e.l)) {const d = up ? e.t - c.b : c.t - e.b; if (d > -2 && d / 2 < m) m = Math.max(0, d / 2)} return m};
@@ -215,6 +234,10 @@ const plain = v => {const h = document.documentElement; if (h && h.hasAttribute(
 function look() {
   asked = 0; if (!on) return;
   const s = getSelection();
+  if (WF.docs && (!s.rangeCount || s.isCollapsed)) {
+    const L = docLines(); if (!L.length) return gel.firstChild && clear();
+    WF.stage(); if (gel.parentNode != root) root.append(gel);
+    dark = false; return aim(drops(L), held && WF.is('glass-bounce') && !WF.calm())}
   if (!s.rangeCount || s.isCollapsed) {if (gel.firstChild) clear(); return plain(false)}
   const r = s.getRangeAt(0), a = s.anchorNode, e = a.nodeType == 1 ? a : a.parentElement;
   if (!WF.stage(a) || !e) return;
@@ -235,6 +258,13 @@ WF.parts = {
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, css];
     document.addEventListener('selectionchange', soon, o); addEventListener('scroll', () => gel.firstChild && soon(), o); addEventListener('resize', soon, o);
     addEventListener('pointerdown', () => held = true, o); for (const x of ['pointerup', 'pointercancel', 'dragend', 'blur']) addEventListener(x, () => held = false, o);
+    if (WF.docs) {
+      /* under Docs' own menus, and above its page */
+      host.style.setProperty('z-index', '23', 'important');
+      const mark = () => document.documentElement?.setAttribute('data-wf-docs', ''); mark(); document.addEventListener('DOMContentLoaded', mark, {signal});
+      document.addEventListener('wf-lines', e => {let r; try {r = JSON.parse(e.detail)} catch {return} r.length ? tiles.set(e.target, r) : tiles.delete(e.target); cancelAnimationFrame(asked); look()}, {signal});
+      signal.addEventListener('abort', () => {tiles.clear(); document.documentElement.removeAttribute('data-wf-docs')});
+      document.dispatchEvent(new CustomEvent('wf-ask'))}
     /* pages that shift while text is selected */
     const t = setInterval(() => {if (gel.firstChild && !held && !ticking && !document.hidden) soon()}, 400);
     signal.addEventListener('abort', () => {on = false; clearInterval(t); clear(); plain(false); document.adoptedStyleSheets = document.adoptedStyleSheets.filter(x => x != css)});

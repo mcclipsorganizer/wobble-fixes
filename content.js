@@ -22,5 +22,5 @@ get();
 chrome.storage.onChanged.addListener((c, area) => {if (area == 'sync' && c.wf) {state = WF.read(c.wf.newValue); apply()}});
 /* some sites swap out every style sheet as they load */
 document.addEventListener('DOMContentLoaded', keepSheets); addEventListener('load', keepSheets); setInterval(() => document.hidden || keepSheets(), 3000);
-chrome.runtime.onMessage.addListener((m, from, reply) => {if (m == 'here?' && top_) reply({site: here})});
+chrome.runtime.onMessage.addListener((m, from, reply) => {if (m == 'here?' && top_) reply({site: here, docs: WF.docs})});
 }

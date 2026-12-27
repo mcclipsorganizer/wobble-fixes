@@ -27,7 +27,7 @@ WF.fixes = [
 {id: 'round-buttons', name: 'Pill buttons', desc: 'Rounds every button',
  css: `${BTN}{border-radius:999px!important}`},
 {id: 'glass-focus', on: 1, name: 'Glass outline', desc: 'A clearer ring when you move with the keyboard',
- css: `:focus-visible{outline:2.5px solid ${WF.accent}!important;outline-offset:3px!important;box-shadow:0 0 0 3px rgba(255,255,255,.85),0 4px 14px rgba(0,0,0,.25)!important}`},
+ css: `:focus-visible:not([role=menubar],[role=menu],[role=toolbar],[role=dialog],[role=application],[role=document]){outline:2.5px solid ${WF.accent}!important;outline-offset:3px!important;box-shadow:0 0 0 3px rgba(255,255,255,.85),0 4px 14px rgba(0,0,0,.25)!important}`},
 {id: 'glass-checks', name: 'Glass checkboxes', desc: 'Bigger, glossy ticks and dots',
  css: `${PICK}{appearance:none!important;-webkit-appearance:none!important;box-sizing:border-box!important;position:relative;width:20px!important;height:20px!important;min-width:20px;border-radius:7px!important;border:1.75px solid #8a8a8a!important;background:${GLOSS},#ececec!important;vertical-align:-4px;cursor:pointer}
 input[type=radio]{border-radius:50%!important}${PICK}:checked{border-color:${WF.accent}!important;background:linear-gradient(rgba(255,255,255,.35),transparent 55%),${WF.accent}!important}
@@ -68,7 +68,7 @@ progress::-webkit-progress-bar{background:transparent!important;border-radius:8p
 
 {group: 'Light and colour'},
 {id: 'dark', js: 1, name: 'Dark mode', desc: 'Darkens light sites and leaves dark ones alone',
- css: `html[data-wf-dark]{filter:invert(.91) hue-rotate(180deg)!important;background:#fff!important}html[data-wf-dark] :is(img,video,canvas,picture>img,iframe,embed,object),html[data-wf-frame] :is(img,video,canvas){filter:invert(1) hue-rotate(180deg)!important}`},
+ css: `html[data-wf-dark]{filter:invert(.91) hue-rotate(180deg)!important;background:#fff!important}html[data-wf-dark] :is(img,video,canvas,picture>img,iframe,embed,object),html[data-wf-frame] :is(img,video,canvas){filter:invert(1) hue-rotate(180deg)!important}html[data-wf-dark] canvas.kix-canvas-tile-content{filter:none!important}`},
 {id: 'warm', js: 1, top: 1, name: 'Warm evening light', desc: 'Lays an amber tint over the page'},
 
 {group: 'Reading'},

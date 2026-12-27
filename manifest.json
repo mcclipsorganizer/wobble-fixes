@@ -1,13 +1,18 @@
 {
   "manifest_version": 3,
   "name": "Wobble fixes",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "40 switches that make every website nicer, starting with a liquid glass highlight.",
   "minimum_chrome_version": "123",
   "permissions": ["storage", "activeTab"],
   "icons": {"16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png"},
   "action": {"default_popup": "popup.html", "default_title": "Wobble fixes", "default_icon": {"16": "icons/16.png", "48": "icons/48.png"}},
   "content_scripts": [{
+    "matches": ["https://docs.google.com/document/*"],
+    "js": ["docs.js"],
+    "run_at": "document_start",
+    "world": "MAIN"
+  }, {
     "matches": ["http://*/*", "https://*/*", "file:///*"],
     "js": ["fixes.js", "glass.js", "extras.js", "content.js"],
     "run_at": "document_start",

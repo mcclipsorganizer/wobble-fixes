@@ -19,6 +19,7 @@ extensions page.
 
 - `fixes.js`: the list of 40 fixes, with the CSS for the simple ones
 - `glass.js`: the liquid glass highlight
+- `docs.js`: finds the highlighted lines in Google Docs, which paints its page as a picture
 - `extras.js`: the other scripted fixes
 - `content.js`: turns fixes on and off in a page
 - `popup.*`: the switches

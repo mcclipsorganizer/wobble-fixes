@@ -23,6 +23,6 @@ addEventListener('pagehide', () => {if (saveT) chrome.storage.sync.set({wf: stat
 (async () => {
   state = WF.read((await chrome.storage.sync.get('wf')).wf); show();
   const [tab] = await chrome.tabs.query({active: true, currentWindow: true});
-  try {here = (await chrome.tabs.sendMessage(tab.id, 'here?')).site; $('where').textContent = here}
+  try {const r = await chrome.tabs.sendMessage(tab.id, 'here?'); here = r.site; $('where').textContent = here; if (r.docs) {$('note').hidden = false; $('note').textContent = 'Google Docs paints its page as a picture, so fixes for fonts, spacing, links, marked text, pictures and word counts cannot change your document.'}}
   catch {$('site').disabled = true; $('where').textContent = 'This page'; $('note').hidden = false; $('note').textContent = /^(https?|file):/.test(tab?.url || '') ? 'Reload this page to start the fixes here.' : 'Browsers do not let extensions change this page. Try it on a normal website.'}
   show()})();
