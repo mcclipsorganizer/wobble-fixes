@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Wobble fixes",
-  "version": "1.2.0",
-  "description": "40 switches that make every website nicer, starting with a liquid glass highlight.",
+  "version": "1.3.0",
+  "description": "42 switches that make every website nicer, starting with a liquid glass highlight.",
   "minimum_chrome_version": "123",
   "permissions": ["storage", "activeTab", "scripting"],
   "host_permissions": ["http://*/*", "https://*/*", "file:///*"],

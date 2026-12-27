@@ -1,4 +1,4 @@
-/* The 40 fixes. css: a style sheet. js: a part in glass.js or extras.js. top: only the page itself, not frames in it. on: on from the start. */
+/* The 42 fixes. css: a style sheet. js: a part in glass.js or extras.js. top: only the page itself, not frames in it. on: on from the start. */
 var WF = {};
 WF.accent = '#d6004f';
 {
@@ -9,6 +9,8 @@ const BTN = ':is(button,[role=button],input[type=button],input[type=submit],inpu
 /* links that sites dress up as buttons */
 const LINK = 'a:is([class*=btn i],[class*=button i])';
 const PICK = 'input:is([type=checkbox],[type=radio])';
+/* the typing line: a thin drop of clear glass, with an edge dark enough to find */
+WF.line = 'background:linear-gradient(100deg,rgba(255,255,255,.95),rgba(255,255,255,.3) 60%,rgba(255,255,255,.8));box-shadow:inset 0 0 0 1px rgba(70,70,70,.85),0 1px 3px rgba(0,0,0,.4)';
 const CHAT = '#intercom-container,.intercom-lightweight-app,.intercom-launcher,#drift-widget-container,#drift-frame-controller,#launcher[title],iframe#launcher,iframe#webWidget,.crisp-client,#hubspot-messages-iframe-container,#tidio-chat,#fc_frame,#freshworks-container,#chat-widget-container,.zopim,.tawk-min-container,iframe[title="chat widget" i],.widget-visible:has(iframe[title*="chat" i]),#olark-wrapper,.gorgias-chat-key,#gorgias-chat-container,#podium-website-widget,#beacon-container,.fb_dialog';
 const COOKIE = '#onetrust-consent-sdk,#CybotCookiebotDialog,#CybotCookiebotDialogBodyUnderlay,.qc-cmp2-container,#didomi-host,.fc-consent-root,#usercentrics-root,#usercentrics-cmp-ui,.osano-cm-window,#cookie-law-info-bar,.cc-window,#truste-consent-track,.truste_overlay,.truste_box_overlay,div[id^=sp_message_container],#iubenda-cs-banner,.cky-consent-container,.cky-overlay,#cookiescript_injected,#cookiescript_injected_wrapper,.termly-styles-root,#cmpbox,#cmpbox2,#cookie-banner,#cookie-consent,#cookie-notice,.cookie-banner,.cookie-consent,.cookie-notice';
 
@@ -17,6 +19,7 @@ WF.fixes = [
 {id: 'glass-select', on: 1, js: 1, name: 'Liquid glass highlight', desc: 'Text you select turns into clear glass bubbles'},
 {id: 'glass-bounce', on: 1, part: 'glass-select', name: 'Bouncy highlight', desc: 'The bubble springs as you drag'},
 {id: 'glass-bend', on: 1, part: 'glass-select', name: 'Bent edges', desc: 'Letters bend at the rim of the bubble'},
+{id: 'glass-pop', on: 1, part: 'glass-select', name: 'Highlight pop', desc: 'The bubble bursts into droplets when you click away'},
 {id: 'glass-marks', on: 1, name: 'Glossy marked text', desc: 'Text a site has highlighted turns into glass strips',
  css: `mark{border-radius:.55em!important;padding:.08em .3em!important;margin:0 -.1em;-webkit-box-decoration-break:clone;box-decoration-break:clone;background-image:${GLOSS}!important;box-shadow:${RIM}!important}`},
 {id: 'glass-links', on: 1, name: 'Glass links', desc: 'A link in text gets a bubble when you point at it',
@@ -42,6 +45,9 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
 {id: 'liquid-progress', on: 1, name: 'Liquid progress bars', desc: 'Progress bars fill like a glass tube',
  css: `progress{appearance:none!important;-webkit-appearance:none!important;height:16px!important;border:0!important;border-radius:8px!important;overflow:hidden;background:rgba(130,130,130,.25)!important;box-shadow:inset 0 1px 3px rgba(0,0,0,.3)}
 progress::-webkit-progress-bar{background:transparent!important;border-radius:8px}progress::-webkit-progress-value{border-radius:8px;background:linear-gradient(rgba(255,255,255,.65),rgba(255,255,255,0) 50%,rgba(255,255,255,.25)),${WF.accent}!important}`},
+{id: 'glass-caret', on: 1, js: 1, name: 'Liquid glass typing line', desc: 'The line that shows where you are typing turns to glass',
+ css: `html[data-wf-caret] :is(input,textarea,[contenteditable],[contenteditable] *),:host-context(html[data-wf-caret]) :is(input,textarea){caret-color:transparent!important}
+.kix-cursor:has(.kix-cursor-name:empty) .kix-cursor-caret{box-sizing:border-box!important;width:5px!important;margin-left:-1.5px!important;border:0!important;border-radius:3px!important;${WF.line.replace(/;|$/g, '!important;')}}`},
 {id: 'round-fields', name: 'Rounder text boxes', desc: 'Softens the corners of boxes you type in',
  css: `input:not([type=checkbox],[type=radio],[type=range],[type=button],[type=submit],[type=reset],[type=image],[type=color]),select{border-radius:14px!important}textarea{border-radius:18px!important}:where(input:not([type=checkbox],[type=radio],[type=range],[type=button],[type=submit],[type=reset],[type=image],[type=color]),textarea){padding-inline:12px}`},
 {id: 'grow-fields', js: 1, name: 'Growing text boxes', desc: 'Big text boxes get taller as you type'},
@@ -99,7 +105,7 @@ progress::-webkit-progress-bar{background:transparent!important;border-radius:8p
 }
 /* what a fix needs on the page; the popup says so when there is none of it */
 WF.needs = {'glass-marks': 'mark', 'glass-links': ':is(p,li,td,dd,dt,blockquote,figcaption,h1,h2,h3,h4,h5,h6) a[href]', 'glass-checks': 'input:is([type=checkbox],[type=radio])', 'liquid-sliders': 'input[type=range]', 'liquid-progress': 'progress',
-  'round-fields': 'input:not([type=hidden],[type=checkbox],[type=radio],[type=range]),textarea,select', 'grow-fields': 'textarea', 'type-bubble': 'textarea,[contenteditable]:not([contenteditable=false])', 'round-pics': 'img,video', 'pop-pics': 'img', 'zoom-pics': 'img', 'dim-pics': 'img,video',
+  'round-fields': 'input:not([type=hidden],[type=checkbox],[type=radio],[type=range]),textarea,select', 'grow-fields': 'textarea', 'glass-caret': 'input,textarea,[contenteditable]:not([contenteditable=false])', 'type-bubble': 'textarea,[contenteditable]:not([contenteditable=false])', 'round-pics': 'img,video', 'pop-pics': 'img', 'zoom-pics': 'img', 'dim-pics': 'img,video',
   'underline': ':is(p,li,td,dd,dt,blockquote,figcaption,h1,h2,h3,h4,h5,h6) a[href]', 'hide-sides': 'aside,[role=complementary]', 'no-autoplay': 'video,audio'};
 /* Google Docs paints its page as a picture, so these have nothing to work on there */
 WF.notDocs = ['glass-marks', 'glass-links', 'grow-fields', 'smooth-scroll', 'glass-bars', 'free-bars', 'round-pics', 'pop-pics', 'zoom-pics', 'dim-pics', 'round-font', 'line-space', 'short-lines', 'underline', 'no-autoplay'];

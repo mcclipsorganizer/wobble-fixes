@@ -45,6 +45,44 @@ parts['bounce-click'] = signal => {const go = e => {
   if (b && b.offsetWidth < 520 && b.offsetHeight < 160) b.animate(SPRING, {duration: 520, easing: 'ease-out'})};
   for (const x of ['pointerdown', 'click']) document.addEventListener(x, go, {signal, capture: true, passive: true})};
 
+/* the typing line. It jumps straight to each new letter and only wobbles when a click puts it somewhere */
+parts['glass-caret'] = signal => {
+  const o = {signal, capture: true, passive: true}, WOBBLE = {duration: 460, easing: 'ease-out'}, JELLY = [{scale: '1'}, {scale: '2.1 .72', offset: .2}, {scale: '.8 1.16', offset: .45}, {scale: '1.2 .95', offset: .7}, {scale: '1'}];
+  let clicked = -1e9;
+  if (WF.docs) {
+    /* Google Docs has a line of its own, which the style sheet turns to glass */
+    addEventListener('pointerup', e => {if (!e.button && !WF.calm()) setTimeout(() => document.querySelectorAll('.kix-cursor:has(.kix-cursor-name:empty) .kix-cursor-caret').forEach(c => c.offsetHeight && c.animate(JELLY, WOBBLE)), 40)}, o); return}
+  const c = el('div', {css: `position:absolute;width:5px;border-radius:3px;display:none;pointer-events:none;${WF.line}`}), clear = new WeakMap();
+  let was = '', blink, asked = 0, box = null;
+  const hide = () => {if (was) {c.style.display = 'none'; was = ''; blink?.cancel()} WF.flag('data-wf-caret', false)};
+  const find = () => {
+    let e = document.activeElement; while (e?.shadowRoot?.activeElement) e = e.shadowRoot.activeElement; if (!e || !document.hasFocus()) return box = null;
+    const area = e.tagName == 'TEXTAREA' || (e.tagName == 'INPUT' && /^(text|search|url|tel)$/.test(e.type)); if (area ? e.readOnly || e.disabled : !e.isContentEditable) return box = null;
+    if (e != box) {
+      /* editors that hide the browser's line and draw their own are left alone */
+      box = e; WF.flag('data-wf-caret', false); const s = getComputedStyle(e), m = s.caretColor.match(/[\d.]+/g); clear.set(e, (m?.length == 4 && +m[3] < .1))}
+    return clear.get(e) || e.offsetWidth < 12 || e.offsetHeight < 8 || +getComputedStyle(e).opacity < .1 ? null : {e, area}};
+  const draw = () => {
+    asked = 0; const f = find(); if (!f) return hide();
+    if (f.area ? f.e.selectionStart != f.e.selectionEnd : !getSelection().isCollapsed) return hide();
+    const p = f.area ? WF.fieldCaret(f.e) : WF.textCaret(f.e); if (!p) return hide();
+    if (p.off) {c.style.display = 'none'; was = 'off'; return}
+    if (!c.isConnected || !c.parentNode.host?.isConnected) WF.add(c, f.e); else WF.stage(f.e);
+    const h = WF.host.getBoundingClientRect(), now = [p.x - h.left, p.t - h.top, p.b - p.t].map(v => v.toFixed(1)).join();
+    WF.flag('data-wf-caret', true); if (now == was) return; was = now;
+    const dark = WF.isDark(f.e);
+    css(c, {display: 'block', left: p.x - h.left - 2.25 + 'px', top: p.t - h.top - 1 + 'px', height: p.b - p.t + 2 + 'px', 'box-shadow': dark ? 'inset 0 0 0 1px rgba(235,235,235,.95),0 0 4px rgba(255,255,255,.45)' : 'inset 0 0 0 1px rgba(70,70,70,.85),0 1px 3px rgba(0,0,0,.4)'});
+    blink?.cancel(); if (WF.calm()) return;
+    blink = c.animate([{opacity: 1}, {opacity: 1, offset: .5}, {opacity: .08, offset: .62}, {opacity: .08, offset: .88}, {opacity: 1}], {duration: 1100, delay: 500, iterations: Infinity});
+    if (performance.now() - clicked < 250) {clicked = -1e9; c.animate(JELLY, WOBBLE)}};
+  const soon = () => {if (!asked) asked = requestAnimationFrame(draw)};
+  for (const x of ['selectionchange', 'input', 'focusin', 'focusout', 'select']) document.addEventListener(x, soon, o);
+  for (const x of ['scroll', 'resize', 'focus', 'blur']) addEventListener(x, soon, o);
+  addEventListener('pointerdown', e => {if (!e.button) {clicked = performance.now(); soon()}}, o);
+  /* pages that move while the line stands still */
+  const t = setInterval(() => {if (was && !document.hidden) soon()}, 300);
+  signal.addEventListener('abort', () => {clearInterval(t); cancelAnimationFrame(asked); hide(); c.remove()}); soon()};
+
 /* text boxes grow with their text, but never get narrower or shorter than the site made them */
 parts['grow-fields'] = signal => {
   const had = new Map();

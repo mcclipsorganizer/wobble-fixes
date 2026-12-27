@@ -1,6 +1,6 @@
 # Wobble fixes
 
-A browser extension with 40 switches that change how every website looks and
+A browser extension with 42 switches that change how every website looks and
 behaves, starting with a highlight made of liquid glass.
 
 ## Install (Chrome, Brave, Edge and similar)
@@ -16,7 +16,7 @@ extensions page.
 
 ## What is where
 
-- `fixes.js`: the list of 40 fixes, with the CSS for the simple ones
+- `fixes.js`: the list of 42 fixes, with the CSS for the simple ones
 - `glass.js`: the liquid glass highlight
 - `docs.js`: finds the highlighted lines in Google Docs, which paints its page as a picture
 - `extras.js`: the other scripted fixes

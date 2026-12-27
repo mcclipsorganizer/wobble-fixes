@@ -37,5 +37,5 @@ chrome.storage.onChanged.addListener((c, area) => {if (!gone.signal.aborted && a
 /* some sites swap out every style sheet as they load */
 const tidy = () => {if (!gone.signal.aborted) {keepSheets(); dress()}};
 document.addEventListener('DOMContentLoaded', tidy); addEventListener('load', tidy); const beat = setInterval(() => document.hidden || tidy(), 2000);
-chrome.runtime.onMessage.addListener((m, from, reply) => {if (m == 'here?' && top_) reply({site: here, docs: WF.docs, none: Object.keys(WF.needs).filter(id => !(WF.docs && id == 'type-bubble') && ![document, ...WF.roots].some(r => r.querySelector(WF.needs[id])))})});
+chrome.runtime.onMessage.addListener((m, from, reply) => {if (m == 'here?' && top_) reply({site: here, docs: WF.docs, none: Object.keys(WF.needs).filter(id => !(WF.docs && /^(type-bubble|glass-caret)$/.test(id)) && ![document, ...WF.roots].some(r => r.querySelector(WF.needs[id])))})});
 }

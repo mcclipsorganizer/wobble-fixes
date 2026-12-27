@@ -89,19 +89,26 @@ WF.field = () => {
   let e = document.activeElement; while (e?.shadowRoot?.activeElement) e = e.shadowRoot.activeElement;
   if (!e || !(e.tagName == 'TEXTAREA' || (e.tagName == 'INPUT' && KINDS.test(e.type)))) return null;
   const a = e.selectionStart, b = e.selectionEnd; return a < b ? {e, a, b} : null};
-WF.fieldLines = ({e, a, b}) => {
+/* returns the copy, and how far it is from the real text */
+const lay = e => {
   const r = e.getBoundingClientRect(), s = getComputedStyle(e), px = v => parseFloat(v) || 0, area = e.tagName == 'TEXTAREA', text = e.value;
   /* a box that is shown at another scale, or a very long text, keeps the plain highlight */
   if (Math.abs(r.width - e.offsetWidth) > 1.5 || text.length > 30000) return null;
-  const w = e.clientWidth - px(s.paddingLeft) - px(s.paddingRight), h = e.clientHeight - px(s.paddingTop) - px(s.paddingBottom);
+  /* measured from the edges: browsers count the padding of small boxes and big ones differently */
+  const bl = px(s.borderLeftWidth), bt = px(s.borderTopWidth), pads = px(s.paddingLeft) + px(s.paddingRight);
+  const w = area ? e.clientWidth - pads : e.offsetWidth - bl - px(s.borderRightWidth) - pads, h = e.offsetHeight - bt - px(s.borderBottomWidth) - px(s.paddingTop) - px(s.paddingBottom);
   twin.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;margin:0;padding:0;border:0';
   for (const k of COPY) twin.style[k] = s[k];
   twin.style.width = w + 'px'; twin.style.whiteSpace = area ? s.whiteSpace : 'pre';
   /* the extra character gives a last empty line its height */
-  const t = document.createTextNode(text + '\u200b'), g = document.createRange(); twin.replaceChildren(t); root.append(twin);
-  const z = twin.getBoundingClientRect(), o = host.getBoundingClientRect(); g.setStart(t, a); g.setEnd(t, b);
-  const x = r.left + e.clientLeft + px(s.paddingLeft) - e.scrollLeft - z.left, y = r.top + e.clientTop + px(s.paddingTop) - e.scrollTop + (area ? 0 : (h - z.height) / 2) - z.top;
-  const c = clip(e), L = Math.max(c.L, r.left + 6), R = Math.min(c.R, r.right - 6), T = Math.max(c.T, r.top), B = Math.min(c.B, r.bottom), out = [];
+  const t = document.createTextNode(text + '\u200b'); twin.replaceChildren(t); root.append(twin); WF.stage(e);
+  const z = twin.getBoundingClientRect(), o = host.getBoundingClientRect();
+  const x = r.left + bl + px(s.paddingLeft) - e.scrollLeft - z.left, y = r.top + bt + px(s.paddingTop) - e.scrollTop + (area ? 0 : (h - z.height) / 2) - z.top;
+  const c = clip(e), L = Math.max(c.L, r.left + 6), R = Math.min(c.R, r.right - 6), T = Math.max(c.T, r.top), B = Math.min(c.B, r.bottom);
+  return {t, z, o, x, y, L, R, T, B}};
+WF.fieldLines = ({e, a, b}) => {
+  const m = lay(e); if (!m) return null;
+  const {t, z, o, x, y, L, R, T, B} = m, g = document.createRange(), out = []; g.setStart(t, a); g.setEnd(t, b);
   for (const q of g.getClientRects()) {
     const l = Math.max(L, q.left + x), rr = Math.min(R, q.right + x), t0 = Math.max(T, q.top + y), b0 = Math.min(B, q.bottom + y);
     if (q.width < .5 || rr - l < 1 || b0 - t0 < q.height * .6) continue;
@@ -109,6 +116,23 @@ WF.fieldLines = ({e, a, b}) => {
     /* the space at which a line wraps comes as a piece of its own */
     if (p) {p.l = Math.min(p.l, n.l); p.r = Math.max(p.r, n.r)} else out.push(n)}
   twin.remove(); return out};
+/* where the typing line is, as {x, t, b} on the screen; null when that cannot be told */
+WF.fieldCaret = e => {
+  const m = lay(e); if (!m) return null;
+  const i = e.selectionEnd, g = document.createRange(); g.setStart(m.t, i); g.setEnd(m.t, i + 1);
+  const rtl = getComputedStyle(e).direction == 'rtl'; let q = [...g.getClientRects()].at(-1), after = false;
+  /* nothing to measure after the last letter: take that letter's far side */
+  if (!q && i) {g.setStart(m.t, i - 1); g.setEnd(m.t, i); q = [...g.getClientRects()].at(-1); after = true}
+  twin.remove(); if (!q) return null;
+  const x = (rtl != after ? q.right : q.left) + m.x, t = q.top + m.y, b = q.bottom + m.y;
+  return x < m.L - 7 || x > m.R + 7 || (t + b) / 2 < m.T || (t + b) / 2 > m.B ? {off: true} : {x, t, b}};
+WF.textCaret = e => {
+  const s = getSelection(), n = s.focusNode; if (!n || !s.isCollapsed || !e.contains(n)) return null;
+  let q = [...s.getRangeAt(0).getClientRects()].at(-1);
+  if (!q && n.nodeType == 1) {const k = n.childNodes[s.focusOffset] || n.lastChild; if (k?.nodeName == 'BR') q = k.getClientRects()[0]}
+  if (!q || q.height < 3) return null;
+  const c = clip(n.nodeType == 1 ? n : n.parentElement), y = (q.top + q.bottom) / 2;
+  return q.left < c.L || q.left > c.R || y < c.T || y > c.B ? {off: true} : {x: q.left, t: q.top, b: q.bottom}};
 /* Google Docs: docs.js reports the lines that Docs would have painted blue */
 const tiles = new Map();
 WF.docs = self == top && location.hostname == 'docs.google.com' && /^\/document\//.test(location.pathname);
@@ -261,6 +285,19 @@ WF.isDark = e => {
   for (; e && e.nodeType == 1; e = up(e)) {const m = getComputedStyle(e).backgroundColor.match(/[\d.]+/g); if (m && (m.length < 4 || +m[3] > .5) && !/^(color|ok|la)/.test(getComputedStyle(e).backgroundColor)) return m[0] * .3 + m[1] * .59 + m[2] * .11 < 118}
   return getComputedStyle(document.documentElement).colorScheme.trim() == 'dark'};
 function clear() {gel.replaceChildren(); clearTimeout(lensT); cancelAnimationFrame(ticking); ticking = 0; run = []}
+/* clicking away bursts the highlight into a few drops. Typing over it never does */
+let press = {t: -1e9, had: false};
+function leave() {
+  if (gel.firstChild && press.had && performance.now() - press.t < 400 && WF.is('glass-pop') && !WF.calm()) {
+    press.had = false;
+    const o = host.getBoundingClientRect(), L = run.flat().map(n => n.to).filter(c => c.b + o.top > 0 && c.t + o.top < innerHeight), all = L.reduce((a, c) => a + c.r - c.l, 0), count = Math.min(16, Math.max(5, Math.round(all / 45)));
+    for (let i = 0; i < count && all; i++) {
+      let at = (i + .5) / count * all, c = L[0]; for (c of L) {if (at <= c.r - c.l) break; at -= c.r - c.l}
+      const z = 8 + Math.random() * 12, x = c.l + at, y = (c.t + c.b) / 2, dx = (Math.random() - .5) * 70, up = -14 - Math.random() * 26;
+      const d = el('div', {css: `position:absolute;left:${x - z / 2}px;top:${y - z / 2}px;width:${z}px;height:${z}px;border-radius:50%;pointer-events:none;backdrop-filter:blur(1px) brightness(1.05);box-shadow:inset 0 1.5px 2px rgba(255,255,255,.95),inset 0 -1.5px 3px rgba(255,255,255,.6),inset 0 0 6px rgba(${dark ? '255,255,255,.3' : '0,0,0,.18'}),0 0 0 1px rgba(${dark ? '220,220,220,.5' : '110,110,110,.4'}),0 4px 9px -3px rgba(0,0,0,.35)`});
+      root.append(d);
+      d.animate([{translate: '0 0', scale: '1.5 .8', opacity: 1}, {translate: `${dx * .6}px ${up}px`, scale: '1', opacity: 1, offset: .4, easing: 'ease-in'}, {translate: `${dx}px ${up + 46}px`, scale: '.35', opacity: 0}], {duration: 460 + Math.random() * 160, easing: 'ease-out'}).finished.finally(() => d.remove()).catch(() => {})}}
+  clear()}
 const flag = (k, v) => {const h = document.documentElement; if (h && h.hasAttribute(k) != v) h.toggleAttribute(k, v)}, plain = v => flag('data-wf-plain', v);
 /* a selection inside a site's sealed (shadow) part, which the page itself only reports on request */
 WF.roots = new Set();
@@ -280,10 +317,10 @@ function look() {
   flag('data-wf-field', false);
   const s = getSelection(), deep = inside(s); flag('data-wf-in', !!deep);
   if (WF.docs && (!s.rangeCount || s.isCollapsed)) {
-    const L = docLines(); if (!L.length) return gel.firstChild && clear();
+    const L = docLines(); if (!L.length) return gel.firstChild && leave();
     WF.stage(); if (gel.parentNode != root) root.append(gel);
     dark = false; return aim(drops(L), held && WF.is('glass-bounce') && !WF.calm())}
-  if (!deep && (!s.rangeCount || s.isCollapsed)) {if (gel.firstChild) clear(); return plain(false)}
+  if (!deep && (!s.rangeCount || s.isCollapsed)) {if (gel.firstChild) leave(); return plain(false)}
   const r = deep || s.getRangeAt(0), a = deep ? r.startContainer : s.anchorNode, e = a.nodeType == 1 ? a : a.parentElement;
   if (!WF.stage(a) || !e) return;
   if (gel.parentNode != root) root.append(gel);
@@ -292,6 +329,7 @@ function look() {
   plain(!L?.length); if (!L?.length) {flag('data-wf-in', false); return clear()}
   dark = WF.isDark(e); for (const c of L) c.k = c.t;
   aim(drops(L), held && WF.is('glass-bounce') && !WF.calm())}
+WF.flag = flag;
 const soon = () => {if (!asked) asked = requestAnimationFrame(look)};
 
 WF.parts = {
@@ -303,7 +341,9 @@ WF.parts = {
     WF.glassSheet = css;
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, css];
     document.addEventListener('selectionchange', soon, o); addEventListener('scroll', () => gel.firstChild && soon(), o); addEventListener('resize', soon, o); for (const x of ['select', 'focusin', 'focusout', 'input']) document.addEventListener(x, soon, o);
-    addEventListener('pointerdown', e => {held = true; for (const n of e.composedPath()) if (n instanceof ShadowRoot) WF.roots.add(n)}, o); for (const x of ['pointerup', 'pointercancel', 'dragend', 'blur']) addEventListener(x, () => held = false, o);
+    addEventListener('pointerdown', e => {held = true; press = {t: performance.now(), had: !e.button && !!gel.firstChild}; for (const n of e.composedPath()) if (n instanceof ShadowRoot) WF.roots.add(n)}, o); for (const x of ['pointerup', 'pointercancel', 'dragend', 'blur']) addEventListener(x, () => held = false, o);
+    /* pressing on the highlight itself only lets go of it on release */
+    addEventListener('pointerup', () => {if (press.had) press.t = performance.now()}, o);
     if (WF.docs) {
       /* under Docs' own menus, and above its page */
       host.style.setProperty('z-index', '23', 'important');
