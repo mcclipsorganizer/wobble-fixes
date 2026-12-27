@@ -6,6 +6,8 @@ const GLOSS = 'linear-gradient(rgba(255,255,255,.6),rgba(255,255,255,.05) 48%,rg
 const RIM = 'inset 0 1px .5px rgba(255,255,255,.9),inset 0 -1px 1px rgba(255,255,255,.4),inset 0 0 0 .75px rgba(120,120,120,.35),0 2px 5px -1px rgba(0,0,0,.25)';
 const TEXT = ':where(p,li,td,dd,dt,blockquote,figcaption,h1,h2,h3,h4,h5,h6)';
 const BTN = ':is(button,[role=button],input[type=button],input[type=submit],input[type=reset])';
+/* links that sites dress up as buttons */
+const LINK = 'a:is([class*=btn i],[class*=button i])';
 const PICK = 'input:is([type=checkbox],[type=radio])';
 const CHAT = '#intercom-container,.intercom-lightweight-app,.intercom-launcher,#drift-widget-container,#drift-frame-controller,#launcher[title],iframe#launcher,iframe#webWidget,.crisp-client,#hubspot-messages-iframe-container,#tidio-chat,#fc_frame,#freshworks-container,#chat-widget-container,.zopim,.tawk-min-container,iframe[title="chat widget" i],.widget-visible:has(iframe[title*="chat" i]),#olark-wrapper,.gorgias-chat-key,#gorgias-chat-container,#podium-website-widget,#beacon-container,.fb_dialog';
 const COOKIE = '#onetrust-consent-sdk,#CybotCookiebotDialog,#CybotCookiebotDialogBodyUnderlay,.qc-cmp2-container,#didomi-host,.fc-consent-root,#usercentrics-root,#usercentrics-cmp-ui,.osano-cm-window,#cookie-law-info-bar,.cc-window,#truste-consent-track,.truste_overlay,.truste_box_overlay,div[id^=sp_message_container],#iubenda-cs-banner,.cky-consent-container,.cky-overlay,#cookiescript_injected,#cookiescript_injected_wrapper,.termly-styles-root,#cmpbox,#cmpbox2,#cookie-banner,#cookie-consent,#cookie-notice,.cookie-banner,.cookie-consent,.cookie-notice';
@@ -25,7 +27,7 @@ WF.fixes = [
 {id: 'bounce-click', on: 1, js: 1, name: 'Bouncy buttons', desc: 'Buttons spring when you click them'},
 {id: 'click-drop', js: 1, name: 'Click droplet', desc: 'A drop of glass ripples out from each click'},
 {id: 'round-buttons', name: 'Pill buttons', desc: 'Rounds every button',
- css: `${BTN}{border-radius:999px!important}`},
+ css: `${BTN},${LINK}{border-radius:999px!important}`},
 {id: 'glass-focus', on: 1, name: 'Glass outline', desc: 'A clearer ring when you move with the keyboard',
  css: `:focus-visible:not([role=menubar],[role=menu],[role=toolbar],[role=dialog],[role=application],[role=document]){outline:2.5px solid ${WF.accent}!important;outline-offset:3px!important;box-shadow:0 0 0 3px rgba(255,255,255,.85),0 4px 14px rgba(0,0,0,.25)!important}`},
 {id: 'glass-checks', name: 'Glass checkboxes', desc: 'Bigger, glossy ticks and dots',
@@ -42,8 +44,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
 progress::-webkit-progress-bar{background:transparent!important;border-radius:8px}progress::-webkit-progress-value{border-radius:8px;background:linear-gradient(rgba(255,255,255,.65),rgba(255,255,255,0) 50%,rgba(255,255,255,.25)),${WF.accent}!important}`},
 {id: 'round-fields', name: 'Rounder text boxes', desc: 'Softens the corners of boxes you type in',
  css: `input:not([type=checkbox],[type=radio],[type=range],[type=button],[type=submit],[type=reset],[type=image],[type=color]),select{border-radius:14px!important}textarea{border-radius:18px!important}:where(input:not([type=checkbox],[type=radio],[type=range],[type=button],[type=submit],[type=reset],[type=image],[type=color]),textarea){padding-inline:12px}`},
-{id: 'grow-fields', name: 'Growing text boxes', desc: 'Big text boxes get taller as you type',
- css: `textarea{field-sizing:content!important;min-height:4lh!important;max-height:65vh!important}`},
+{id: 'grow-fields', js: 1, name: 'Growing text boxes', desc: 'Big text boxes get taller as you type'},
 {id: 'type-bubble', js: 1, name: 'Liquid word bubble', desc: 'A jelly word count that fills as you write in big boxes'},
 
 {group: 'Scrolling'},
@@ -68,7 +69,7 @@ progress::-webkit-progress-bar{background:transparent!important;border-radius:8p
 
 {group: 'Light and colour'},
 {id: 'dark', js: 1, name: 'Dark mode', desc: 'Darkens light sites and leaves dark ones alone',
- css: `html[data-wf-dark]{filter:invert(.91) hue-rotate(180deg)!important;background:#fff!important}html[data-wf-dark] :is(img,video,canvas,picture>img,iframe,embed,object),html[data-wf-frame] :is(img,video,canvas){filter:invert(1) hue-rotate(180deg)!important}html[data-wf-dark] canvas.kix-canvas-tile-content{filter:none!important}`},
+ css: `html[data-wf-dark]{filter:invert(.91) hue-rotate(180deg)!important;background:#fff!important}html[data-wf-dark] :is(img,video,canvas,picture>img,iframe,embed,object),html[data-wf-frame] :is(img,video,canvas){filter:invert(1) hue-rotate(180deg)!important}html[data-wf-dark] canvas.kix-canvas-tile-content{filter:none!important}:host-context(html[data-wf-dark]) :is(img,video,canvas){filter:invert(1) hue-rotate(180deg)!important}`},
 {id: 'warm', js: 1, top: 1, name: 'Warm evening light', desc: 'Lays an amber tint over the page'},
 
 {group: 'Reading'},
@@ -96,6 +97,12 @@ progress::-webkit-progress-bar{background:transparent!important;border-radius:8p
  css: `${COOKIE}{display:none!important}:is(html,body):has(${COOKIE}){overflow:auto!important;position:static!important}`}
 ];
 }
+/* what a fix needs on the page; the popup says so when there is none of it */
+WF.needs = {'glass-marks': 'mark', 'glass-links': ':is(p,li,td,dd,dt,blockquote,figcaption,h1,h2,h3,h4,h5,h6) a[href]', 'glass-checks': 'input:is([type=checkbox],[type=radio])', 'liquid-sliders': 'input[type=range]', 'liquid-progress': 'progress',
+  'round-fields': 'input:not([type=hidden],[type=checkbox],[type=radio],[type=range]),textarea,select', 'grow-fields': 'textarea', 'type-bubble': 'textarea,[contenteditable]:not([contenteditable=false])', 'round-pics': 'img,video', 'pop-pics': 'img', 'zoom-pics': 'img', 'dim-pics': 'img,video',
+  'underline': ':is(p,li,td,dd,dt,blockquote,figcaption,h1,h2,h3,h4,h5,h6) a[href]', 'hide-sides': 'aside,[role=complementary]', 'no-autoplay': 'video,audio'};
+/* Google Docs paints its page as a picture, so these have nothing to work on there */
+WF.notDocs = ['glass-marks', 'glass-links', 'grow-fields', 'smooth-scroll', 'glass-bars', 'free-bars', 'round-pics', 'pop-pics', 'zoom-pics', 'dim-pics', 'round-font', 'line-space', 'short-lines', 'underline', 'no-autoplay'];
 WF.list = WF.fixes.filter(f => f.id);
 WF.start = Object.fromEntries(WF.list.map(f => [f.id, !!f.on]));
 /* what is stored: {on:{id:true|false}, sites:[hosts switched off], power:0-100} */

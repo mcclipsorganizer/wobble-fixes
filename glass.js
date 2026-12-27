@@ -34,12 +34,14 @@ WF.add = (e, near) => {WF.stage(near); root.append(e); return e};
 /* ---- geometry: the selected lines, as boxes measured from the layer's corner */
 const gel = el('div', {id: 'gel'});
 const boxed = new Set(['inline', 'inline-block', 'inline-flex', 'contents', 'ruby']);
+/* the parent, stepping out of a site's sealed (shadow) parts */
+const up = e => e.parentElement || e.getRootNode().host || null;
 function block(e) {while (e.parentElement && boxed.has(getComputedStyle(e).display)) e = e.parentElement; return e}
-function stuck(e) {for (; e && e.nodeType == 1; e = e.parentElement) {const p = getComputedStyle(e).position; if (p == 'fixed' || p == 'sticky') return e} return null}
+function stuck(e) {for (; e && e.nodeType == 1; e = up(e)) {const p = getComputedStyle(e).position; if (p == 'fixed' || p == 'sticky') return e} return null}
 /* the part of a block that its scrolling parents let through */
 function clip(b) {
   let L = -1e6, T = -1e6, R = 1e6, B = 1e6, e = b;
-  for (; e && e != document.body && e != document.documentElement; e = e.parentElement) {
+  for (; e && e != document.body && e != document.documentElement; e = up(e)) {
     const s = getComputedStyle(e);
     if (s.overflowX != 'visible' || s.overflowY != 'visible') {const r = e.getBoundingClientRect(); if (s.overflowX != 'visible') {L = Math.max(L, r.left - 10); R = Math.min(R, r.right + 10)} if (s.overflowY != 'visible') {T = Math.max(T, r.top); B = Math.min(B, r.bottom)}}
     if (s.position == 'fixed') break}
@@ -77,12 +79,40 @@ function lines(g) {
   return L.filter(c => {
     const x = (c.l + c.r) / 2 + o.left, y = (c.t + c.b) / 2 + o.top;
     if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return true;
-    const e = document.elementFromPoint(x, y);
+    const e = c.u.getRootNode().elementFromPoint?.(x, y);
     if (!e || c.u.contains(e) || e.contains(c.u)) return true;
     const s = stuck(e); return !s || s.contains(c.u)})}
+/* text boxes keep their text to themselves, so it is laid out again in a hidden copy and measured there */
+const KINDS = /^(text|search|url|tel)$/, COPY = ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'fontStretch', 'fontVariantCaps', 'fontVariantLigatures', 'fontVariantNumeric', 'fontFeatureSettings', 'fontVariationSettings', 'fontKerning', 'fontOpticalSizing', 'textRendering', 'letterSpacing', 'wordSpacing', 'lineHeight', 'textIndent', 'textTransform', 'tabSize', 'textAlign', 'direction', 'wordBreak', 'overflowWrap', 'lineBreak'];
+const twin = el('div');
+WF.field = () => {
+  let e = document.activeElement; while (e?.shadowRoot?.activeElement) e = e.shadowRoot.activeElement;
+  if (!e || !(e.tagName == 'TEXTAREA' || (e.tagName == 'INPUT' && KINDS.test(e.type)))) return null;
+  const a = e.selectionStart, b = e.selectionEnd; return a < b ? {e, a, b} : null};
+WF.fieldLines = ({e, a, b}) => {
+  const r = e.getBoundingClientRect(), s = getComputedStyle(e), px = v => parseFloat(v) || 0, area = e.tagName == 'TEXTAREA', text = e.value;
+  /* a box that is shown at another scale, or a very long text, keeps the plain highlight */
+  if (Math.abs(r.width - e.offsetWidth) > 1.5 || text.length > 30000) return null;
+  const w = e.clientWidth - px(s.paddingLeft) - px(s.paddingRight), h = e.clientHeight - px(s.paddingTop) - px(s.paddingBottom);
+  twin.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;margin:0;padding:0;border:0';
+  for (const k of COPY) twin.style[k] = s[k];
+  twin.style.width = w + 'px'; twin.style.whiteSpace = area ? s.whiteSpace : 'pre';
+  /* the extra character gives a last empty line its height */
+  const t = document.createTextNode(text + '\u200b'), g = document.createRange(); twin.replaceChildren(t); root.append(twin);
+  const z = twin.getBoundingClientRect(), o = host.getBoundingClientRect(); g.setStart(t, a); g.setEnd(t, b);
+  const x = r.left + e.clientLeft + px(s.paddingLeft) - e.scrollLeft - z.left, y = r.top + e.clientTop + px(s.paddingTop) - e.scrollTop + (area ? 0 : (h - z.height) / 2) - z.top;
+  const c = clip(e), L = Math.max(c.L, r.left + 6), R = Math.min(c.R, r.right - 6), T = Math.max(c.T, r.top), B = Math.min(c.B, r.bottom), out = [];
+  for (const q of g.getClientRects()) {
+    const l = Math.max(L, q.left + x), rr = Math.min(R, q.right + x), t0 = Math.max(T, q.top + y), b0 = Math.min(B, q.bottom + y);
+    if (q.width < .5 || rr - l < 1 || b0 - t0 < q.height * .6) continue;
+    const n = {l: l - o.left, r: rr - o.left, t: t0 - o.top, b: b0 - o.top, k: q.top - z.top, u: e}, p = out.find(p => Math.abs(p.k - n.k) < 3);
+    /* the space at which a line wraps comes as a piece of its own */
+    if (p) {p.l = Math.min(p.l, n.l); p.r = Math.max(p.r, n.r)} else out.push(n)}
+  twin.remove(); return out};
 /* Google Docs: docs.js reports the lines that Docs would have painted blue */
 const tiles = new Map();
 WF.docs = self == top && location.hostname == 'docs.google.com' && /^\/document\//.test(location.pathname);
+if (WF.docs) document.addEventListener('wf-lines', e => {let r; try {r = JSON.parse(e.detail)} catch {return} r.length ? tiles.set(e.target, r) : tiles.delete(e.target); if (on) {cancelAnimationFrame(asked); look()}});
 function docLines() {
   const pane = document.querySelector('.kix-appview-editor'), o = host.getBoundingClientRect(), v = pane?.getBoundingClientRect(), out = [], L = [];
   if (!v) return L;
@@ -99,6 +129,7 @@ function docLines() {
     if (a) {a.l = Math.min(a.l, c.l); a.r = Math.max(a.r, c.r); a.t = Math.min(a.t, c.t); a.b = Math.max(a.b, c.b)} else L.push(c)}
   /* empty lines in the middle of a selection would only be stray dots */
   return L.filter((c, i) => !i || i == L.length - 1 || c.r - c.l > 13)}
+WF.docLines = docLines;
 function drops(L) {
   const G = [];
   for (const c of L) {
@@ -227,24 +258,38 @@ function pour(moving) {
 
 /* is the text sitting on something dark? */
 WF.isDark = e => {
-  for (; e && e.nodeType == 1; e = e.parentElement) {const m = getComputedStyle(e).backgroundColor.match(/[\d.]+/g); if (m && (m.length < 4 || +m[3] > .5) && !/^(color|ok|la)/.test(getComputedStyle(e).backgroundColor)) return m[0] * .3 + m[1] * .59 + m[2] * .11 < 118}
+  for (; e && e.nodeType == 1; e = up(e)) {const m = getComputedStyle(e).backgroundColor.match(/[\d.]+/g); if (m && (m.length < 4 || +m[3] > .5) && !/^(color|ok|la)/.test(getComputedStyle(e).backgroundColor)) return m[0] * .3 + m[1] * .59 + m[2] * .11 < 118}
   return getComputedStyle(document.documentElement).colorScheme.trim() == 'dark'};
 function clear() {gel.replaceChildren(); clearTimeout(lensT); cancelAnimationFrame(ticking); ticking = 0; run = []}
-const plain = v => {const h = document.documentElement; if (h && h.hasAttribute('data-wf-plain') != v) h.toggleAttribute('data-wf-plain', v)};
+const flag = (k, v) => {const h = document.documentElement; if (h && h.hasAttribute(k) != v) h.toggleAttribute(k, v)}, plain = v => flag('data-wf-plain', v);
+/* a selection inside a site's sealed (shadow) part, which the page itself only reports on request */
+WF.roots = new Set();
+function inside(s) {
+  if (!WF.roots.size || !s.getComposedRanges) return null;
+  const c = s.getComposedRanges({shadowRoots: [...WF.roots]})[0]; if (!c || c.collapsed) return null;
+  const a = c.startContainer.getRootNode(); if (!(a instanceof ShadowRoot) || a != c.endContainer.getRootNode()) return null;
+  const r = document.createRange(); r.setStart(c.startContainer, c.startOffset); r.setEnd(c.endContainer, c.endOffset); return r}
 function look() {
   asked = 0; if (!on) return;
-  const s = getSelection();
+  const f = WF.field();
+  if (f) {
+    const L = WF.fieldLines(f), ok = !!L?.length; flag('data-wf-field', ok); flag('data-wf-in', false); plain(false);
+    if (!ok || !WF.stage(f.e)) return clear();
+    if (gel.parentNode != root) root.append(gel);
+    dark = WF.isDark(f.e); return aim(drops(L), held && WF.is('glass-bounce') && !WF.calm())}
+  flag('data-wf-field', false);
+  const s = getSelection(), deep = inside(s); flag('data-wf-in', !!deep);
   if (WF.docs && (!s.rangeCount || s.isCollapsed)) {
     const L = docLines(); if (!L.length) return gel.firstChild && clear();
     WF.stage(); if (gel.parentNode != root) root.append(gel);
     dark = false; return aim(drops(L), held && WF.is('glass-bounce') && !WF.calm())}
-  if (!s.rangeCount || s.isCollapsed) {if (gel.firstChild) clear(); return plain(false)}
-  const r = s.getRangeAt(0), a = s.anchorNode, e = a.nodeType == 1 ? a : a.parentElement;
+  if (!deep && (!s.rangeCount || s.isCollapsed)) {if (gel.firstChild) clear(); return plain(false)}
+  const r = deep || s.getRangeAt(0), a = deep ? r.startContainer : s.anchorNode, e = a.nodeType == 1 ? a : a.parentElement;
   if (!WF.stage(a) || !e) return;
   if (gel.parentNode != root) root.append(gel);
   const L = lines(r);
   /* too much to draw, or text this layer cannot measure: leave the browser's own highlight */
-  plain(!L); if (!L || !L.length) return clear();
+  plain(!L?.length); if (!L?.length) {flag('data-wf-in', false); return clear()}
   dark = WF.isDark(e); for (const c of L) c.k = c.t;
   aim(drops(L), held && WF.is('glass-bounce') && !WF.calm())}
 const soon = () => {if (!asked) asked = requestAnimationFrame(look)};
@@ -253,21 +298,21 @@ WF.parts = {
   'glass-select': signal => {
     on = true;
     const o = {signal, capture: true, passive: true}, css = new CSSStyleSheet();
-    /* text boxes keep a soft highlight of their own: a page cannot measure the text inside them */
-    css.replaceSync('html:not([data-wf-plain]) ::selection{background:transparent!important;color:currentColor!important}html:not([data-wf-plain]) :is(input,textarea)::selection{background:rgba(125,125,125,.34)!important}');
+    /* text boxes this cannot measure, such as passwords, keep a soft grey highlight */
+    css.replaceSync('html:not([data-wf-plain]) ::selection{background:transparent!important;color:currentColor!important}html:not([data-wf-plain]) :is(input,textarea)::selection{background:rgba(125,125,125,.34)!important}html[data-wf-field] :is(input,textarea)::selection,:host-context(html[data-wf-field]) :is(input,textarea)::selection,:host-context(html[data-wf-in]) ::selection{background:transparent!important;color:currentColor!important}');
+    WF.glassSheet = css;
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, css];
-    document.addEventListener('selectionchange', soon, o); addEventListener('scroll', () => gel.firstChild && soon(), o); addEventListener('resize', soon, o);
-    addEventListener('pointerdown', () => held = true, o); for (const x of ['pointerup', 'pointercancel', 'dragend', 'blur']) addEventListener(x, () => held = false, o);
+    document.addEventListener('selectionchange', soon, o); addEventListener('scroll', () => gel.firstChild && soon(), o); addEventListener('resize', soon, o); for (const x of ['select', 'focusin', 'focusout', 'input']) document.addEventListener(x, soon, o);
+    addEventListener('pointerdown', e => {held = true; for (const n of e.composedPath()) if (n instanceof ShadowRoot) WF.roots.add(n)}, o); for (const x of ['pointerup', 'pointercancel', 'dragend', 'blur']) addEventListener(x, () => held = false, o);
     if (WF.docs) {
       /* under Docs' own menus, and above its page */
       host.style.setProperty('z-index', '23', 'important');
       const mark = () => document.documentElement?.setAttribute('data-wf-docs', ''); mark(); document.addEventListener('DOMContentLoaded', mark, {signal});
-      document.addEventListener('wf-lines', e => {let r; try {r = JSON.parse(e.detail)} catch {return} r.length ? tiles.set(e.target, r) : tiles.delete(e.target); cancelAnimationFrame(asked); look()}, {signal});
-      signal.addEventListener('abort', () => {tiles.clear(); document.documentElement.removeAttribute('data-wf-docs')});
+      signal.addEventListener('abort', () => document.documentElement.removeAttribute('data-wf-docs'));
       document.dispatchEvent(new CustomEvent('wf-ask'))}
     /* pages that shift while text is selected */
     const t = setInterval(() => {if (gel.firstChild && !held && !ticking && !document.hidden) soon()}, 400);
-    signal.addEventListener('abort', () => {on = false; clearInterval(t); clear(); plain(false); document.adoptedStyleSheets = document.adoptedStyleSheets.filter(x => x != css)});
+    signal.addEventListener('abort', () => {on = false; WF.glassSheet = null; clearInterval(t); clear(); plain(false); flag('data-wf-field', false); flag('data-wf-in', false); document.adoptedStyleSheets = document.adoptedStyleSheets.filter(x => x != css)});
     WF.redraw = () => {for (const e of gel.children) {e.key = ''; e.firstChild.lens = 0} soon()};
     soon()}
 };

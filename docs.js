@@ -1,7 +1,8 @@
 /* Google Docs paints its text and its highlight into a picture, so the page itself never says what is selected.
    This runs beside Docs' own code and notes where each highlighted line is painted. While the glass highlight is
    on, it leaves that colour out. It only sees boxes: it does not look at the text. */
-{
+if (!window[Symbol.for('wf-docs')]) {
+Object.defineProperty(window, Symbol.for('wf-docs'), {value: 1});
 const P = CanvasRenderingContext2D.prototype, C = HTMLCanvasElement.prototype, fill = P.fillRect, wipe = P.clearRect, all = new Map(), late = new Set();
 const mine = c => c instanceof HTMLCanvasElement && c.classList.contains('kix-canvas-tile-content');
 /* Docs' own highlight: blue, or grey while a menu or another window is in use. Other people's have other colours */

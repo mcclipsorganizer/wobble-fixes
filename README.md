@@ -9,7 +9,6 @@ behaves, starting with a highlight made of liquid glass.
 2. Open `chrome://extensions` (in Brave, `brave://extensions`).
 3. Turn on **Developer mode**.
 4. Click **Load unpacked** and choose the `wobble-fixes` folder.
-5. Reload any pages that were already open.
 
 Keep the folder where it is: the browser runs the extension from there. To get
 a newer version, replace the folder and click the reload arrow on the
@@ -21,6 +20,7 @@ extensions page.
 - `glass.js`: the liquid glass highlight
 - `docs.js`: finds the highlighted lines in Google Docs, which paints its page as a picture
 - `extras.js`: the other scripted fixes
+- `background.js`: starts the fixes in tabs that were already open
 - `content.js`: turns fixes on and off in a page
 - `popup.*`: the switches
 

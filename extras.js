@@ -5,29 +5,64 @@ const css = (e, o) => {for (const k in o) e.style.setProperty(k, o[k])};
 const words = t => (t.match(/[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*/gu) || []).length;
 const say = n => n.toLocaleString() + (n == 1 ? ' word' : ' words');
 const SPRING = [{scale: '1'}, {scale: '1.1 .84', offset: .18}, {scale: '.95 1.07', offset: .42}, {scale: '1.025 .98', offset: .66}, {scale: '1'}];
+/* Google Docs listens to keys in a hidden box, and fills in the selected text when that box is asked to copy.
+   The request below is answered into a scratch pad of its own: the clipboard is not touched. */
+const docBox = () => {try {return document.querySelector('.docs-texteventtarget-iframe')?.contentDocument} catch {return null}};
+let mute = false;
+const docText = () => {
+  const e = docBox()?.querySelector('[contenteditable=true]'); if (!e || mute) return '';
+  const pad = new DataTransfer(); e.dispatchEvent(new ClipboardEvent('copy', {bubbles: true, cancelable: true, clipboardData: pad}));
+  const t = pad.getData('text/plain'); if (!t) mute = true; /* copying is not allowed in this document: do not ask again */
+  return t};
 const wipe = (signal, ...es) => signal.addEventListener('abort', () => es.forEach(e => e.remove()));
 const ready = (signal, f) => {document.readyState == 'loading' ? document.addEventListener('DOMContentLoaded', f, {signal}) : f(); addEventListener('load', f, {signal})};
 
 parts['select-count'] = signal => {
   const b = el('div', {class: 'bub', css: 'padding:7px 13px;display:none'}); let t;
+  const put = (n, x, y, above) => {b.textContent = say(n); b.style.display = 'block'; const h = b.offsetHeight, low = y + 14 + h > innerHeight || above != null; css(b, {left: Math.max(8, Math.min(x - b.offsetWidth / 2, innerWidth - b.offsetWidth - 12)) + 'px', top: Math.max(6, low ? (above ?? y - 30) - h - 12 : y + 14) + 'px'})};
   const go = () => {
+    const f = WF.field();
+    if (f) {
+      const L = WF.fieldLines(f), n = words(f.e.value.slice(f.a, f.b)); if (!n || !L?.length) return b.style.display = 'none';
+      WF.add(b, f.e); const o = WF.host.getBoundingClientRect(), r = L.at(-1); return put(n, r.r + o.left, r.b + o.top, f.e.tagName == 'TEXTAREA' || !L[0] ? L[0].t + o.top : null)}
+    if (WF.docs && getSelection().isCollapsed) {
+      const L = WF.docLines(), n = L.length ? words(docText()) : 0; if (!n) return b.style.display = 'none';
+      WF.add(b); const o = WF.host.getBoundingClientRect(), r = L.at(-1); return put(n, r.r + o.left, r.b + o.top)}
     const s = getSelection(), n = s.isCollapsed || !s.rangeCount ? 0 : words(s.toString()); if (!n) return b.style.display = 'none';
     const rs = s.getRangeAt(0).getClientRects(), r = [...rs].reverse().find(r => r.width > 1 && r.bottom < innerHeight && r.top > 0); if (!r) return b.style.display = 'none';
     WF.add(b, s.anchorNode); b.textContent = say(n); b.style.display = 'block';
     const y = r.bottom + 14 + b.offsetHeight > innerHeight ? r.top - b.offsetHeight - 14 : r.bottom + 14;
     css(b, {left: Math.max(8, Math.min(r.right - b.offsetWidth / 2, innerWidth - b.offsetWidth - 12)) + 'px', top: y + 'px'})};
-  const soon = () => {clearTimeout(t); t = setTimeout(go, 90)};
-  document.addEventListener('selectionchange', soon, {signal}); addEventListener('scroll', () => {b.style.display = 'none'; soon()}, {signal, capture: true, passive: true}); wipe(signal, b)};
+  const soon = () => {clearTimeout(t); t = setTimeout(go, WF.docs ? 260 : 90)};
+  for (const x of ['selectionchange', 'select', 'focusout', 'wf-lines']) document.addEventListener(x, soon, {signal, capture: true}); addEventListener('scroll', () => {b.style.display = 'none'; soon()}, {signal, capture: true, passive: true}); wipe(signal, b)};
 
-parts['bounce-click'] = signal => document.addEventListener('click', e => {
-  if (WF.calm()) return;
-  const b = e.composedPath().find(n => n.matches?.('button,[role=button],[role=menuitem],[role=tab],[role=listbox],input[type=button],input[type=submit],input[type=reset],summary,input[type=checkbox],input[type=radio]'));
-  if (b && b.offsetWidth < 520 && b.offsetHeight < 160) b.animate(SPRING, {duration: 520, easing: 'ease-out'})}, {signal, capture: true, passive: true});
+/* a link that is drawn as a button: a small block with a fill or an edge */
+const pressy = a => {if (a.tagName != 'A') return false; const s = getComputedStyle(a); return s.display != 'inline' && parseFloat(s.paddingLeft) > 4 && a.offsetHeight < 80 && a.offsetWidth < 420 && (!/^(rgba\(0, 0, 0, 0\)|transparent)$/.test(s.backgroundColor) || s.backgroundImage != 'none' || parseFloat(s.borderTopWidth) > 0)};
+parts['bounce-click'] = signal => {const go = e => {
+  /* on the press, so that it shows even when the button leads to another page; the keyboard only sends a click */
+  if (WF.calm() || (e.type == 'click' ? e.detail : e.button)) return;
+  const b = e.composedPath().find(n => n.nodeType == 1 && (pressy(n) || n.matches('button,[role=button],[role=menuitem],[role=tab],[role=listbox],input[type=button],input[type=submit],input[type=reset],summary,input[type=checkbox],input[type=radio]')));
+  if (b && b.offsetWidth < 520 && b.offsetHeight < 160) b.animate(SPRING, {duration: 520, easing: 'ease-out'})};
+  for (const x of ['pointerdown', 'click']) document.addEventListener(x, go, {signal, capture: true, passive: true})};
 
+/* text boxes grow with their text, but never get narrower or shorter than the site made them */
+parts['grow-fields'] = signal => {
+  const had = new Map();
+  const fit = e => {
+    const t = e.composedPath()[0]; if (t?.tagName != 'TEXTAREA' || had.has(t) || !t.offsetWidth) return;
+    const s = getComputedStyle(t), tall = Math.max(t.offsetHeight, innerHeight * .65); had.set(t, t.getAttribute('style'));
+    for (const [k, v] of Object.entries({'min-width': s.width, 'max-width': '100%', 'min-height': s.height, 'max-height': tall + 'px', height: 'auto', 'field-sizing': 'content'})) t.style.setProperty(k, v, 'important')};
+  for (const x of ['focusin', 'input']) document.addEventListener(x, fit, {signal, capture: true});
+  signal.addEventListener('abort', () => {for (const [t, s] of had) s == null ? t.removeAttribute('style') : t.setAttribute('style', s)})};
+
+const over = el('wobble-fixes', {'aria-hidden': 'true', css: 'all:initial;position:fixed;left:0;top:0;width:0;height:0;z-index:2147483647;pointer-events:none'}), glass = over.attachShadow({mode: 'closed'});
+WF.over = over;
 parts['click-drop'] = signal => addEventListener('pointerdown', e => {
   if (WF.calm() || e.button) return;
   const d = el('div', {css: `position:fixed;left:${e.clientX - 34}px;top:${e.clientY - 34}px;width:68px;height:68px;border-radius:50%;backdrop-filter:blur(1.5px) brightness(1.06);box-shadow:inset 0 2px 3px rgba(255,255,255,.95),inset 0 -2px 4px rgba(255,255,255,.6),inset 0 0 12px rgba(0,0,0,.18),0 0 0 1px rgba(110,110,110,.35),0 6px 16px -4px rgba(0,0,0,.3)`});
-  WF.add(d, e.target); d.animate([{scale: '.1', opacity: 1}, {scale: '1.1', opacity: .9, offset: .5}, {scale: '1.35', opacity: 0}], {duration: 520, easing: 'cubic-bezier(.2,.8,.3,1)'}).finished.finally(() => d.remove()).catch(() => {})}, {signal, capture: true, passive: true});
+  /* in Google Docs the main layer sits under the toolbar, so drops get one of their own */
+  if (WF.docs) {if (!over.isConnected) document.documentElement.append(over); glass.append(d)} else WF.add(d, e.target);
+  d.animate([{scale: '.1', opacity: 1}, {scale: '1.1', opacity: .9, offset: .5}, {scale: '1.35', opacity: 0}], {duration: 520, easing: 'cubic-bezier(.2,.8,.3,1)'}).finished.finally(() => d.remove()).catch(() => {})}, {signal, capture: true, passive: true});
 
 /* the jelly word count from Wobble writer, for any big text box */
 parts['type-bubble'] = signal => {
@@ -35,7 +70,7 @@ parts['type-bubble'] = signal => {
   const g = cup.getContext('2d'), N = 32, H = new Float32Array(N), V = new Float32Array(N), STEPS = [50, 100, 250, 500, 1000, 2500, 5000, 10000];
   let box = null, was = 0, level = 0, flow = 0, want = 0, j = 0, jv = 0, l = 0, lv = 0, fizz = [], tick = 0, at = 0, t = 0;
   const text = e => 'value' in e ? e.value : e.innerText, big = e => e?.matches?.('textarea') || (e?.isContentEditable && e.offsetHeight > 34);
-  const place = () => {if (!box) return; const r = box.getBoundingClientRect(); if (!box.isConnected || r.bottom < 0 || r.top > innerHeight) return b.style.visibility = 'hidden'; css(b, {visibility: 'visible', left: Math.max(8, Math.min(r.right, innerWidth) - b.offsetWidth - 14) + 'px', top: Math.min(innerHeight - 56, r.bottom + 8) + 'px'})};
+  const place = () => {if (WF.docs && !box) return css(b, {left: (innerWidth - b.offsetWidth) / 2 + 'px', top: innerHeight - 70 + 'px'}); if (!box) return; const r = box.getBoundingClientRect(); if (!box.isConnected || r.bottom < 0 || r.top > innerHeight) return b.style.visibility = 'hidden'; css(b, {visibility: 'visible', left: Math.max(8, Math.min(r.right, innerWidth) - b.offsetWidth - 14) + 'px', top: Math.min(innerHeight - 56, r.bottom + 8) + 'px'})};
   const draw = () => {
     const w = cup.clientWidth, h = cup.clientHeight, z = Math.min(3, devicePixelRatio || 1); if (!w) return;
     if (cup.width != Math.round(w * z) || cup.height != Math.round(h * z)) {cup.width = Math.round(w * z); cup.height = Math.round(h * z)}
@@ -55,10 +90,19 @@ parts['type-bubble'] = signal => {
     if (!busy) {H.fill(0); V.fill(0); level = want; flow = j = jv = l = lv = 0}
     b.style.transform = busy ? `skewX(${l * 60}deg) scale(${1 + j},${1 - j * 1.25})` : ''; tick = busy ? requestAnimationFrame(step) : 0; draw()};
   const count = splash => {
-    t = 0; if (!box) return; const n = words(text(box)), goal = STEPS.find(s => s >= n) || Math.ceil(n / 1e4) * 1e4;
-    b.style.display = n ? 'grid' : 'none'; if (!n) {was = 0; level = want = 0; return} num.textContent = say(n); place(); want = .07 + .93 * n / goal;
+    t = 0; if (!box && !WF.docs) return; const n = box ? words(text(box)) : typed(), goal = STEPS.find(s => s >= n) || Math.ceil(n / 1e4) * 1e4;
+    b.style.display = n ? 'grid' : 'none'; if (!n) {was = 0; level = want = 0; return} num.textContent = say(n) + (box ? '' : ' typed'); place(); want = .07 + .93 * n / goal;
     if (splash && n > was && !WF.calm()) {jv = Math.min(7, jv + 4.5); lv += (Math.random() < .5 ? -1 : 1) * 1.5; const x = .15 + Math.random() * .7; for (let i = 0; i < 4; i++) fizz.push({x: x + (Math.random() - .5) * .2, y: 1, r: 1 + Math.random() * 2, v: .45 + Math.random() * .6})}
     was = n; if (WF.calm()) {level = want; return draw()} if (!tick) {at = performance.now(); tick = requestAnimationFrame(step)}};
+  /* Google Docs: only the length of each word typed since the page opened is kept, never the letters */
+  let sizes = [0]; const typed = () => sizes.filter(Boolean).length;
+  const key = e => {
+    if (e.metaKey || e.ctrlKey || e.altKey && e.key == 'Backspace') return;
+    if (e.key == 'Backspace') {if (sizes.at(-1)) sizes[sizes.length - 1]--; else if (sizes.length > 1) sizes.pop(); else return}
+    else if (e.key == 'Enter' || e.key == 'Tab' || (e.key.length == 1 && !/[\p{L}\p{N}'’\-]/u.test(e.key))) {if (sizes.at(-1)) sizes.push(0)}
+    else if (e.key.length == 1) sizes[sizes.length - 1]++; else return;
+    WF.add(b); if (!t) t = setTimeout(count, 90, true)};
+  if (WF.docs) {let at; const find = () => {const d = docBox(); if (d && d != at) {at = d; d.addEventListener('keydown', key, {signal, capture: true, passive: true})}}; find(); const i = setInterval(find, 1500); signal.addEventListener('abort', () => clearInterval(i))}
   const enter = e => {const n = e.composedPath?.()[0] || e.target, x = n?.closest?.('textarea') || (n?.isContentEditable ? n.closest('[contenteditable]:not([contenteditable=false])') : null); if (!big(x)) return; box = x; was = words(text(x)); WF.add(b, x); count(false)};
   document.addEventListener('focusin', enter, {signal}); document.addEventListener('focusout', () => {box = null; b.style.display = 'none'}, {signal});
   document.addEventListener('input', e => {if (!box) enter(e); if (box && !t) t = setTimeout(count, 90, true)}, {signal, capture: true});
