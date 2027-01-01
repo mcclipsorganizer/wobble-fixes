@@ -209,5 +209,5 @@ parts['no-autoplay'] = signal => {
   /* once somebody has started a video themselves it may carry on, for example after buffering */
   document.addEventListener('play', e => {if (performance.now() - touched <= 1500) e.target.wfOk = true}, {signal, capture: true});
   document.querySelectorAll('video,audio').forEach(m => m.paused || stop(m))};
-parts['allow-copy'] = signal => {for (const x of ['copy', 'cut', 'contextmenu', 'selectstart']) addEventListener(x, e => e.stopImmediatePropagation(), {signal, capture: true})};
+parts['allow-copy'] = signal => {for (const x of ['copy', 'cut', 'contextmenu', 'selectstart']) addEventListener(x, e => {e.stopImmediatePropagation(); if (x == 'contextmenu') WF.menu?.(e)}, {signal, capture: true})};
 }

@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
   "name": "Wobble fixes",
-  "version": "1.3.0",
-  "description": "42 switches that make every website nicer, starting with a liquid glass highlight.",
+  "version": "1.4.0",
+  "description": "43 switches that make every website nicer, starting with a liquid glass highlight.",
   "minimum_chrome_version": "123",
-  "permissions": ["storage", "activeTab", "scripting"],
+  "permissions": ["storage", "activeTab", "scripting", "clipboardRead", "search"],
   "host_permissions": ["http://*/*", "https://*/*", "file:///*"],
   "background": {"service_worker": "background.js"},
   "icons": {"16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png"},
@@ -16,7 +16,7 @@
     "world": "MAIN"
   }, {
     "matches": ["http://*/*", "https://*/*", "file:///*"],
-    "js": ["fixes.js", "glass.js", "extras.js", "content.js"],
+    "js": ["fixes.js", "glass.js", "extras.js", "menu.js", "content.js"],
     "run_at": "document_start",
     "all_frames": true
   }]

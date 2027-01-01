@@ -184,7 +184,7 @@ function outline(g, x, y) {
 let bends = /Chrome\//.test(navigator.userAgent);
 document.addEventListener('securitypolicyviolation', e => {if (bends && /^data/.test(e.blockedURI) && /^img/.test(e.effectiveDirective)) {bends = false; for (const i of gel.querySelectorAll('i')) i.style.backdropFilter = ''}});
 const scale = () => 34 * WF.power / 50;
-function bend(d, w, h, box, id) {
+function bend(d, w, h, box, id, first = '') {
   const stamp = performance.now(), k = w * h < 4e5 ? 1 : .5, W = Math.ceil(w * k), H = Math.ceil(h * k), c = document.createElement('canvas');
   c.width = W; c.height = H;
   const g = c.getContext('2d', {willReadFrequently: true});
@@ -206,7 +206,8 @@ function bend(d, w, h, box, id) {
       sv('feComposite', {in: 'soft', in2: 'rim', operator: 'in', result: 'edge'}),
       sv('feMerge', {}, [sv('feMergeNode', {in: 'sharp'}), sv('feMergeNode', {in: 'edge'})])]);
     const old = lenses.querySelector('#' + id); old ? old.replaceWith(f) : lenses.append(f);
-    box.style.backdropFilter = `url(#${id})`}).catch(() => {})}
+    box.style.backdropFilter = `${first}url(#${id})`}).catch(() => {})}
+WF.bend = (...a) => {if (bends && WF.is('glass-bend') && WF.power > 0) bend(...a)};
 
 /* ---- springs: each line's four edges chase the selection; p squashes and puffs the drop */
 let run = [], ticking = 0, at = 0, lensT, asked = 0, dark = false, held = false, on = false;
@@ -306,6 +307,7 @@ function inside(s) {
   const c = s.getComposedRanges({shadowRoots: [...WF.roots]})[0]; if (!c || c.collapsed) return null;
   const a = c.startContainer.getRootNode(); if (!(a instanceof ShadowRoot) || a != c.endContainer.getRootNode()) return null;
   const r = document.createRange(); r.setStart(c.startContainer, c.startOffset); r.setEnd(c.endContainer, c.endOffset); return r}
+WF.picked = () => inside(getSelection())?.toString();
 function look() {
   asked = 0; if (!on) return;
   const f = WF.field();

@@ -1,4 +1,4 @@
-/* The 42 fixes. css: a style sheet. js: a part in glass.js or extras.js. top: only the page itself, not frames in it. on: on from the start. */
+/* The 43 fixes. css: a style sheet. js: a part in glass.js, extras.js or menu.js. top: only the page itself, not frames in it. on: on from the start. */
 var WF = {};
 WF.accent = '#d6004f';
 {
@@ -28,6 +28,8 @@ WF.fixes = [
 
 {group: 'Buttons and boxes'},
 {id: 'bounce-click', on: 1, js: 1, name: 'Bouncy buttons', desc: 'Buttons spring when you click them'},
+{id: 'glass-menu', on: 1, js: 1, name: 'Glass right-click menu', desc: 'Cut, copy, paste and more. Hold Shift for the usual menu',
+ css: `html[data-wf-menu] .goog-menu{background:rgba(255,255,255,.66)!important;backdrop-filter:blur(9px) saturate(1.5)!important;border:0!important;border-radius:20px!important;box-shadow:inset 0 2px 1.5px #fff,inset 0 -1.5px 1.5px rgba(255,255,255,.8),0 0 0 1px rgba(90,90,90,.3),0 14px 34px -10px rgba(0,0,0,.45)!important}html[data-wf-menu] .goog-menu .goog-menuitem{border-radius:14px!important;margin-inline:6px!important}html[data-wf-menu] .goog-menu .goog-menuitem-highlight{background:rgba(255,255,255,.9)!important;box-shadow:inset 0 1.5px 1px #fff,0 0 0 .75px rgba(0,0,0,.15),0 2px 5px -2px rgba(0,0,0,.3)!important}`},
 {id: 'click-drop', js: 1, name: 'Click droplet', desc: 'A drop of glass ripples out from each click'},
 {id: 'round-buttons', name: 'Pill buttons', desc: 'Rounds every button',
  css: `${BTN},${LINK}{border-radius:999px!important}`},
